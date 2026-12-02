@@ -1,5 +1,7 @@
 import { AlertTriangle, CheckCircle2, ChevronRight, Factory, Minus, Plus, X } from 'lucide-react'
 import { useMemo, useState } from 'react'
+import { SearchBox } from '../components/SearchBox'
+import { matchesSearch, searchWords } from '../domain/search'
 import { Link, useParams } from 'react-router-dom'
 import { DtfBadge, IssueLine, PrintBadges, ProductGallery, ProductionBar, ReportProblemSheet } from '../components/ProductionBits'
 import { Sheet } from '../components/Sheet'
@@ -92,7 +94,12 @@ export function TshirtRun() {
   }, [issues.data])
 
   // One card per parent Shopify product; each SKU stays its own row (display-only grouping).
-  const groups = useMemo(() => groupByProduct(items.data ?? []), [items.data])
+  const [search, setSearch] = useState('')
+  const words = useMemo(() => searchWords(search), [search])
+  const groups = useMemo(
+    () => groupByProduct(items.data ?? []).filter((g) => matchesSearch(words, g.title, g.common, ...g.rows.map((r) => r.label))),
+    [items.data, words],
+  )
   const openIssueItems = new Set((issues.data ?? []).filter((q) => q.status !== 'resolved').map((q) => q.item_id))
   const todo = groups.filter((g) => g.rows.some((r) => r.item.qty_ready < r.item.qty_required))
   const done = groups.filter((g) => g.rows.every((r) => r.item.qty_ready >= r.item.qty_required))
@@ -112,6 +119,9 @@ export function TshirtRun() {
         </div>
         <ProductionBar required={run.required} ready={run.ready} received={run.received} />
       </Card>
+      <div className="mb-3">
+        <SearchBox value={search} onChange={setSearch} />
+      </div>
       <Segmented
         label="Products"
         value={tab}
@@ -130,7 +140,7 @@ export function TshirtRun() {
         ))}
         {!shown.length && (
           <li>
-            <EmptyState icon={CheckCircle2} title={tab === 'todo' ? 'Everything is marked ready' : tab === 'problems' ? 'No open problems' : 'Nothing ready yet'} />
+            <EmptyState icon={CheckCircle2} title={words.length ? `No products match “${search.trim()}”` : tab === 'todo' ? 'Everything is marked ready' : tab === 'problems' ? 'No open problems' : 'Nothing ready yet'} />
           </li>
         )}
       </ul>

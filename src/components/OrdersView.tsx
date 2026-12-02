@@ -17,6 +17,7 @@ export function OrdersView({
   categories,
   display,
   threshold,
+  priorityIds,
   readOnly,
   selectMode,
   selected,
@@ -29,6 +30,8 @@ export function OrdersView({
   display: Map<string, ItemDisplay>
   /** Orders with at least this many pieces are HIGH PRIORITY. */
   threshold: number
+  /** Lines of large orders, worked out on the whole batch (so a search never hides the label). */
+  priorityIds?: Set<string>
   readOnly: boolean
   selectMode: boolean
   selected: Set<string>
@@ -37,7 +40,11 @@ export function OrdersView({
   onReceive: (item: Item, from: ReceivedFromT) => void
 }) {
   const [onlyMissing, setOnlyMissing] = useState(false)
-  const groups = useMemo(() => groupByOrder(items, threshold), [items, threshold])
+  const groups = useMemo(() => {
+    const gs = groupByOrder(items, threshold)
+    if (priorityIds) for (const g of gs) g.highPriority = g.name != null && g.items.some((it) => priorityIds.has(it.id))
+    return gs
+  }, [items, threshold, priorityIds])
   const named = groups.filter((g) => g.name)
   const missingOrders = named.filter((g) => !g.complete).length
   const shown = onlyMissing ? groups.filter((g) => !g.complete) : groups

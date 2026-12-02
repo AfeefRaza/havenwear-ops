@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom'
 import { PageHeader } from '../components/AppShell'
 import { ItemRow } from '../components/ItemRow'
 import { ItemEditSheet } from '../components/ItemSheets'
+import { SearchBox } from '../components/SearchBox'
 import { EmptyState, ErrorNote, ListSkeleton, Pill, SelectField } from '../components/ui'
 import { useCategories, usePendingItems, useRules, type PendingItem } from '../data/queries'
 import { useItemDisplay } from '../data/itemDisplay'
@@ -12,6 +13,7 @@ import { useItemActions } from '../data/useItemActions'
 import { daysBetween, todayISO } from '../domain/dates'
 import { formatDate, formatInt } from '../domain/format'
 import { groupForPicking } from '../domain/itemSort'
+import { matchesSearch, searchWords } from '../domain/search'
 import type { Item } from '../domain/schemas'
 import { useOnline } from '../lib/hooks'
 
@@ -28,17 +30,29 @@ export default function Pending() {
   const today = todayISO()
 
   const items = useMemo(() => q.data ?? [], [q.data])
+  const display = useItemDisplay(items)
+  const [search, setSearch] = useState('')
+  const words = useMemo(() => searchWords(search), [search])
+  const matched = useMemo(
+    () =>
+      words.length
+        ? items.filter((it) => {
+            const d = display.get(it.id)?.info
+            return matchesSearch(words, it.product_name, d?.title, d?.variant, it.order_name, it.notes, it.batch_ref)
+          })
+        : items,
+    [items, words, display],
+  )
   const batches = useMemo(() => {
     const m = new Map<string, { id: string; ref: string; date: string; count: number }>()
-    for (const it of items) {
+    for (const it of matched) {
       const b = m.get(it.batch_id) ?? { id: it.batch_id, ref: it.batch_ref, date: it.batch_date, count: 0 }
       b.count++
       m.set(it.batch_id, b)
     }
     return [...m.values()]
-  }, [items])
+  }, [matched])
 
-  const display = useItemDisplay(items)
   const rows = useMemo<Row[]>(() => {
     const out: Row[] = []
     const info = (it: PendingItem) => display.get(it.id)!.info
@@ -46,11 +60,11 @@ export default function Pending() {
       if (batchFilter && b.id !== batchFilter) continue
       out.push({ kind: 'header', key: `h-${b.id}`, ref: b.ref, batchId: b.id, date: b.date, count: b.count })
       // Within a batch: category → size → product name, same order as the batch screen.
-      const sorted = groupForPicking(items.filter((it) => it.batch_id === b.id), cats.data ?? [], info)
+      const sorted = groupForPicking(matched.filter((it) => it.batch_id === b.id), cats.data ?? [], info)
       for (const c of sorted) for (const sz of c.sizes) for (const it of sz.items) out.push({ kind: 'item', key: it.id, item: it })
     }
     return out
-  }, [batches, items, batchFilter, display, cats.data])
+  }, [batches, matched, batchFilter, display, cats.data])
 
   const virtualizer = useWindowVirtualizer({
     count: rows.length,
@@ -90,6 +104,12 @@ export default function Pending() {
               </Pill>
             )}
           </div>
+          <SearchBox value={search} onChange={setSearch} placeholder="Search products, order number or batch…" />
+          {words.length > 0 && (
+            <p className="px-1 text-xs text-muted">
+              {matched.length ? `${matched.length} of ${items.length} lines match` : `No pending products match “${search.trim()}”.`}
+            </p>
+          )}
           <p className="px-1 text-xs text-muted">Swipe right to allocate to the Supplier, left to fulfil from Return stock — or tap the buttons.</p>
 
           <div style={{ height: virtualizer.getTotalSize(), position: 'relative' }}>

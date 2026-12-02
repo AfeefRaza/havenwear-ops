@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { PageHeader } from '../components/AppShell'
 import { DtfBadge, DtfReadySheet, IssueLine, ItemHeader, ProductionBar } from '../components/ProductionBits'
+import { DenimOrderCard } from '../components/DenimOrderCard'
 import { ReceiveBatchSheet } from '../components/ReceiveBatchSheet'
 import { SearchBox } from '../components/SearchBox'
 import { Sheet } from '../components/Sheet'
@@ -85,6 +86,7 @@ export default function ProductionRun() {
           </Button>
         )}
       </Card>
+      <RunDenimOrder batchId={run.batch_id} batchRef={run.batch_ref} />
       <DtfReadySheet run={readyFor} onClose={() => setReadyFor(null)} />
 
       {openIssues.length > 0 && (
@@ -188,6 +190,12 @@ export default function ProductionRun() {
 }
 
 /** Copies the products of this production batch as a plain list ("Title — Size"), grouped by category. */
+/** The denim supplier order for the batch behind this production run (same card as on the batch screen). */
+function RunDenimOrder({ batchId, batchRef }: { batchId: string; batchRef: string }) {
+  const batchItems = useBatchItems(batchId)
+  return <DenimOrderCard items={batchItems.data ?? []} batchRef={batchRef} className="mt-3" />
+}
+
 function CopyListButton({ batchId, items }: { batchId: string; items: ProdItemT[] }) {
   const batchItems = useBatchItems(batchId)
   const categories = useCategories()

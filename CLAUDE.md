@@ -80,6 +80,12 @@ workflows and business rules.
 - **By orders tab + HIGH PRIORITY:** same `batch_items` rows grouped per order (`order_name`, or the `Order #…` note from
   the CSV import); orders with `workspaces.high_priority_pieces` (default 4) or more pieces get a red label.
 
+- **Denim supplier order** (card on the batch screen and production batch screen, copy for supplier): plain denim +
+  graphic denim (by base wash) + the jeans in "Hoodie + Denim Bundle" (2nd colour; 2nd size = Denim Size), per wash and
+  size. Counts lines allocated to / pushed to / received from Supplier only. Washes: Black = Coal Black, Sky Blue =
+  Drift Blue, Beige = Sand Wash, Vintage = Archive Indigo. Design → wash mapping is hardcoded in
+  `src/domain/denim.ts` (`GRAPHIC_DENIM`; longest name wins). Unknown denim is listed, never dropped.
+
 ## Shared database — careful
 The same Supabase project also hosts the owner's separate **Creative Radar** app (`radar_*` tables and
 `radar_engine_*` functions, token-gated). Don't modify or drop them. They reuse

@@ -4,6 +4,7 @@ import { Link, useParams } from 'react-router-dom'
 import { PageHeader } from '../components/AppShell'
 import { DtfBadge, DtfReadySheet, IssueLine, ItemHeader, ProductionBar } from '../components/ProductionBits'
 import { ReceiveBatchSheet } from '../components/ReceiveBatchSheet'
+import { SearchBox } from '../components/SearchBox'
 import { Sheet } from '../components/Sheet'
 import { useToast } from '../components/Toast'
 import { Button, Card, EmptyState, ListSkeleton, SectionTitle, Stepper } from '../components/ui'
@@ -21,6 +22,7 @@ import {
 import { formatDate } from '../domain/format'
 import { EVENT_LABEL, ISSUE_LABEL, itemProgress, ROLE_LABEL, type IssueKind } from '../domain/production'
 import { formatProductionList } from '../domain/productionList'
+import { matchesSearch, searchWords } from '../domain/search'
 import { copyText } from '../lib/clipboard'
 import { useOnline } from '../lib/hooks'
 
@@ -38,6 +40,8 @@ export default function ProductionRun() {
   const [receiving, setReceiving] = useState<ProdItemT | null>(null)
   const [readyFor, setReadyFor] = useState<{ id: string; batch_ref: string } | null>(null)
   const [receivingBatch, setReceivingBatch] = useState(false)
+  const [search, setSearch] = useState('')
+  const words = useMemo(() => searchWords(search), [search])
   const run = runs.data?.find((r) => r.id === id)
   const outstanding = (items.data ?? []).reduce((s, i) => s + (i.qty_required > 0 ? itemProgress(i).notReceived : 0), 0)
   const itemById = useMemo(() => new Map((items.data ?? []).map((i) => [i.id, i])), [items.data])
@@ -100,11 +104,17 @@ export default function ProductionRun() {
       )}
 
       <SectionTitle>Products</SectionTitle>
+      <div className="mb-3">
+        <SearchBox value={search} onChange={setSearch} />
+      </div>
       {items.isPending ? (
         <ListSkeleton />
       ) : (
         <ul className="flex flex-col gap-2">
-          {(items.data ?? []).filter((i) => i.qty_required > 0).map((it) => {
+          {words.length > 0 && !(items.data ?? []).some((i) => i.qty_required > 0 && matchesSearch(words, i.product_title, i.variant_title, i.size, i.color)) && (
+            <li className="py-6 text-center text-sm text-muted">No products match “{search.trim()}”.</li>
+          )}
+          {(items.data ?? []).filter((i) => i.qty_required > 0 && matchesSearch(words, i.product_title, i.variant_title, i.size, i.color)).map((it) => {
             const p = itemProgress(it)
             return (
               <li key={it.id}>

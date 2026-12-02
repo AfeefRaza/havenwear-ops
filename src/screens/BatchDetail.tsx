@@ -6,6 +6,7 @@ import { BatchFormSheet, PaymentPill, StagePill } from '../components/BatchBits'
 import { ItemRow } from '../components/ItemRow'
 import { ItemEditSheet, PasteSheet } from '../components/ItemSheets'
 import { OrdersView } from '../components/OrdersView'
+import { SearchBox } from '../components/SearchBox'
 import { DtfBadge, ProductionBar } from '../components/ProductionBits'
 import { PushSheet } from '../components/PushSheet'
 import { Sheet } from '../components/Sheet'
@@ -19,6 +20,7 @@ import { useRunSummaries } from '../data/production'
 import { formatDate, formatInt, formatPKR, formatPct } from '../domain/format'
 import { groupForPicking } from '../domain/itemSort'
 import { highPriorityIds } from '../domain/orders'
+import { matchesSearch, searchWords } from '../domain/search'
 import type { Item } from '../domain/schemas'
 import { batchStage } from '../domain/stage'
 import { billVariance, computeTotals } from '../domain/totals'
@@ -79,16 +81,29 @@ export default function BatchDetail() {
   }
 
   const display = useItemDisplay(items)
+  // Search: product name, title/variant from Shopify, order number. Display only — totals use every line.
+  const [search, setSearch] = useState('')
+  const words = useMemo(() => searchWords(search), [search])
+  const shownItems = useMemo(
+    () =>
+      words.length
+        ? items.filter((it) => {
+            const d = display.get(it.id)?.info
+            return matchesSearch(words, it.product_name, d?.title, d?.variant, it.order_name, it.notes)
+          })
+        : items,
+    [items, words, display],
+  )
   // Each status section is sorted category → size → product name so packers work through it in order.
   const groups = useMemo(() => {
     const info = (it: Item) => display.get(it.id)!.info
     const section = (key: string, label: string, rows: Item[]) => ({ key, title: `${label} · ${rows.length}`, rows, cats: groupForPicking(rows, categories, info) })
     return [
-      section('pending', 'Pending', items.filter((i) => i.status === 'pending')),
-      section('received', 'Received', items.filter((i) => i.status === 'received')),
-      section('cancelled', 'Cancelled', items.filter((i) => i.status === 'cancelled')),
+      section('pending', 'Pending', shownItems.filter((i) => i.status === 'pending')),
+      section('received', 'Received', shownItems.filter((i) => i.status === 'received')),
+      section('cancelled', 'Cancelled', shownItems.filter((i) => i.status === 'cancelled')),
     ].filter((g) => g.rows.length)
-  }, [items, categories, display])
+  }, [shownItems, categories, display])
 
   if (batch.isPending) return <><PageHeader title="Batch" back /><ListSkeleton rows={5} /></>
   if (batch.error && !b) return <><PageHeader title="Batch" back /><ErrorNote error={batch.error} onRetry={() => void batch.refetch()} /></>
@@ -248,6 +263,16 @@ export default function BatchDetail() {
           ))}
         </div>
       )}
+      {!itemsQ.isPending && items.length > 0 && (
+        <div className="mb-3 flex flex-col gap-1">
+          <SearchBox value={search} onChange={setSearch} placeholder="Search products or order number…" />
+          {words.length > 0 && (
+            <p className="px-1 text-xs text-muted">
+              {shownItems.length} of {items.length} lines match
+            </p>
+          )}
+        </div>
+      )}
 
       {itemsQ.isPending ? (
         <ListSkeleton />
@@ -265,12 +290,15 @@ export default function BatchDetail() {
         >
           Import your Shopify orders export (CSV) or paste product names — the app detects each category and cost.
         </EmptyState>
+      ) : words.length > 0 && shownItems.length === 0 ? (
+        <p className="py-8 text-center text-sm text-muted">No products match “{search.trim()}”.</p>
       ) : view === 'orders' ? (
         <OrdersView
-          items={items}
+          items={shownItems}
           categories={categories}
           display={display}
           threshold={threshold}
+          priorityIds={priorityIds}
           readOnly={archived || !online}
           selectMode={selectMode}
           selected={selected}

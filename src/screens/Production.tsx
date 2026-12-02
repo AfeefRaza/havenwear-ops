@@ -3,20 +3,32 @@ import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { PageHeader } from '../components/AppShell'
 import { MissingPictures } from '../components/MissingPictures'
+import { SearchBox } from '../components/SearchBox'
 import { DtfBadge, ProductImage, ProductionBar } from '../components/ProductionBits'
 import { Card, EmptyState, ErrorNote, ListSkeleton, Pill, SectionTitle, Segmented } from '../components/ui'
 import { useProdItems, useRunSummaries, type RunSummary } from '../data/production'
 import { formatDate, formatInt } from '../domain/format'
 import { itemProgress } from '../domain/production'
+import { matchesSearch, searchWords } from '../domain/search'
 
 export default function Production() {
   const runs = useRunSummaries()
   const items = useProdItems()
   const [view, setView] = useState<'active' | 'completed'>('active')
+  const [search, setSearch] = useState('')
+  const words = useMemo(() => searchWords(search), [search])
 
   const all = useMemo(() => runs.data ?? [], [runs.data])
-  const active = all.filter((r) => !r.completed)
-  const shown = view === 'active' ? active : all.filter((r) => r.completed)
+  const active = useMemo(() => all.filter((r) => !r.completed), [all])
+  // A batch matches by its ref or by any product in it.
+  const matchingRuns = useMemo(() => {
+    if (!words.length) return null
+    const ids = new Set<string>()
+    for (const it of items.data ?? []) if (it.qty_required > 0 && matchesSearch(words, it.product_title, it.variant_title, it.size, it.color)) ids.add(it.run_id)
+    for (const r of all) if (matchesSearch(words, r.batch_ref)) ids.add(r.id)
+    return ids
+  }, [words, items.data, all])
+  const shown = (view === 'active' ? active : all.filter((r) => r.completed)).filter((r) => !matchingRuns || matchingRuns.has(r.id))
   const runById = useMemo(() => new Map(all.map((r) => [r.id, r])), [all])
 
   const k = useMemo(() => {
@@ -45,6 +57,8 @@ export default function Production() {
         .sort((a, b) => (a.run?.batch_date ?? '').localeCompare(b.run?.batch_date ?? '')),
     [items.data, runById],
   )
+
+  const rnrShown = rnr.filter((x) => matchesSearch(words, x.it.product_title, x.it.variant_title, x.it.size, x.it.color, x.run?.batch_ref))
 
   return (
     <>
@@ -76,12 +90,14 @@ export default function Production() {
             <Kpi label="Total physically received" value={k.received} />
           </dl>
 
+          <SearchBox value={search} onChange={setSearch} placeholder="Search products or batch…" />
+
           <SectionTitle>Ready but not received</SectionTitle>
-          {!rnr.length ? (
-            <p className="px-1 text-sm text-muted">Everything the supplier marked ready has been received.</p>
+          {!rnrShown.length ? (
+            <p className="px-1 text-sm text-muted">{words.length ? 'Nothing here matches your search.' : 'Everything the supplier marked ready has been received.'}</p>
           ) : (
             <ul className="flex flex-col gap-2">
-              {rnr.map(({ it, p, run }) => (
+              {rnrShown.map(({ it, p, run }) => (
                 <li key={it.id}>
                   <Link to={`/production/${it.run_id}`} className="block">
                     <Card className="flex items-center gap-3 border-warn/40 p-3">
@@ -117,7 +133,7 @@ export default function Production() {
             ]}
           />
           {!shown.length ? (
-            <EmptyState icon={PackageSearch} title={view === 'active' ? 'No active production' : 'Nothing completed yet'} />
+            <EmptyState icon={PackageSearch} title={words.length ? 'No batches match your search' : view === 'active' ? 'No active production' : 'Nothing completed yet'} />
           ) : (
             <ul className="flex flex-col gap-3">
               {shown.map((r) => (

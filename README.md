@@ -192,6 +192,23 @@ On a batch, switch **By products | By orders**. By orders groups the *same* line
 
 Orders with **4 or more pieces** (Settings → Large orders) get a small red **HIGH PRIORITY** label (on each line in By products, once on the order in By orders). In the last 1,290 batch orders 81% were 1 piece and about 2% had 4 or more.
 
+## Denim supplier order
+
+On a batch (and on its production batch screen) the **Denim supplier order** card adds up the plain jeans to order from the denim supplier, per wash and size: plain denim, graphic denim counted on its base wash, and the jeans inside "Hoodie + Denim Bundle" products (the second colour and the second size, "Denim Size"). Only lines allocated to Supplier, pushed to production or received from Supplier count — not returns or cancelled lines. **Copy denim order for supplier** copies a clean list:
+
+```
+Denim order — batch 13nov26
+
+Coal Black (Black) denim
+Medium × 5
+Large × 1
+Total: 6 pieces
+
+Total denim: 6 pieces
+```
+
+Wash names: Black = Coal Black, Sky Blue = Drift Blue, Beige = Sand Wash, Vintage = Archive Indigo. Each graphic design's base wash is set in `src/domain/denim.ts` (`GRAPHIC_DENIM`, one line per design). A denim product the app cannot place is shown under "base wash unknown" and left out of the order, so nothing is ordered wrongly — add its line to the list.
+
 ## Import the old Excel workbook
 
 **More → Export / Import → Choose .xlsx file** and pick `Havenwear_Production_Returns_Batch_Tracker_v2.xlsx`.

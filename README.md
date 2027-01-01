@@ -192,6 +192,35 @@ On a batch, switch **By products | By orders**. By orders groups the *same* line
 
 Orders with **4 or more pieces** (Settings → Large orders) get a small red **HIGH PRIORITY** label (on each line in By products, once on the order in By orders). In the last 1,290 batch orders 81% were 1 piece and about 2% had 4 or more.
 
+## Denim supplier order
+
+On a batch (and on its production batch screen) the **Denim supplier order** card adds up the plain jeans to order from the denim supplier, per wash and size: plain denim, graphic denim counted on its base wash, and the jeans inside "Hoodie + Denim Bundle" products (the second colour and the second size, "Denim Size"). Only lines allocated to Supplier, pushed to production or received from Supplier count — not returns or cancelled lines. **Copy denim order for supplier** copies a clean list:
+
+```
+Denim order — batch 13nov26
+
+Coal Black (Black) denim
+Medium × 5
+Large × 1
+Total: 6 pieces
+
+Total denim: 6 pieces
+```
+
+Wash names: Black = Coal Black, Sky Blue = Drift Blue, Beige = Sand Wash, Vintage = Archive Indigo. Each graphic design's base wash is set in `src/domain/denim.ts` (`GRAPHIC_DENIM`, one line per design). A denim product the app cannot place is shown under "base wash unknown" and left out of the order, so nothing is ordered wrongly — add its line to the list.
+
+## Expected supplier bill
+
+On each production batch (Production → a batch) the **Expected supplier bill** card shows what the suppliers should charge, and **See breakdown & enter invoices** lists every product (name, colour, size, quantity, cost per piece, total) in three parts:
+
+* **Garment supplier** — every product sent to production, including plain garments that were not printed. Cost per piece is the cost already on the batch line (from its category or rule).
+* **Denim supplier** — plain denim, the plain base of graphic denim, and the jeans inside "Hoodie + Denim Bundle" products, priced per wash.
+* **Printing on graphic denim** — a per-piece charge.
+
+Left out: lines fulfilled from return stock (they never go to production) and the ready-made products *Baggy Piping Trouser, Black Baggy Piping Trouser, Racing Baggy Trouser* and *BMW Racing (Baggy) Trouser* (listed separately as "not on the bill"). A missing price is shown in red and the total gets a "+", so an incomplete bill is never mistaken for a complete one.
+
+Enter each **actual invoice** in the same sheet: a match shows green, otherwise the difference is shown in red with the amount and percentage. Denim and printing prices are set in **More → Settings → Supplier bill prices** (owner only); garment costs stay in Categories & Rules. Only Havenwear sees prices and invoices (proof: `supabase/tests/supplier_bill_proof.sql`, 41 checks). Rollback: `supabase/rollback/rollback_expected_supplier_bill.sql`.
+
 ## Import the old Excel workbook
 
 **More → Export / Import → Choose .xlsx file** and pick `Havenwear_Production_Returns_Batch_Tracker_v2.xlsx`.

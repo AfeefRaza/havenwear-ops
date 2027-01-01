@@ -2,6 +2,7 @@ import { KeyRound, LockKeyhole } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { PageHeader } from '../components/AppShell'
+import { SupplierPricesSection } from '../components/SupplierPricesSection'
 import { useToast } from '../components/Toast'
 import { Button, Card, SectionTitle, TextField, Toggle } from '../components/ui'
 import { useUpdateWorkspace } from '../data/mutations'
@@ -74,6 +75,8 @@ export default function Settings() {
           </div>
         )}
       </Card>
+
+      <SupplierPricesSection isOwner={isOwner} />
 
       <SectionTitle>DTF printing cost</SectionTitle>
       <Card className="flex flex-col gap-3">

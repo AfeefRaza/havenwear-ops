@@ -5,6 +5,7 @@ import { PageHeader } from '../components/AppShell'
 import { BatchFormSheet, PaymentPill, StagePill } from '../components/BatchBits'
 import { ItemRow } from '../components/ItemRow'
 import { ItemEditSheet, PasteSheet } from '../components/ItemSheets'
+import { DenimOrderCard } from '../components/DenimOrderCard'
 import { OrdersView } from '../components/OrdersView'
 import { SearchBox } from '../components/SearchBox'
 import { DtfBadge, ProductionBar } from '../components/ProductionBits'
@@ -222,6 +223,7 @@ export default function BatchDetail() {
         online={online}
         onPush={() => setPushOpen(true)}
       />
+      <DenimOrderCard items={items} batchRef={b.ref} className="mt-3" />
 
       {archived && (
         <p className="mt-3 rounded-xl bg-surface-2 p-3 text-sm text-muted">

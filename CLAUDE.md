@@ -86,6 +86,15 @@ workflows and business rules.
   Drift Blue, Beige = Sand Wash, Vintage = Archive Indigo. Design → wash mapping is hardcoded in
   `src/domain/denim.ts` (`GRAPHIC_DENIM`; longest name wins). Unknown denim is listed, never dropped.
 
+- **Expected supplier bill** (card + sheet on the production batch screen, Havenwear only): only production items
+  (qty still required) — so returns are never billed and unprinted garments sent to the supplier are. Ready-made
+  products excluded (`READY_MADE` in `src/domain/supplierBill.ts`, title-prefix match: Baggy Piping / Black Baggy
+  Piping / Racing Baggy / BMW Racing (Baggy) Trouser — NOT Black/Green/… Racing Trouser). Garment unit cost = the
+  batch lines' snapshot cost; denim (plain, graphic base, bundle jeans) = `supplier_prices` `denim:<wash>` (plain
+  falls back to its line cost); printing on graphic denim = `denim_print`. Missing prices are flagged, never assumed.
+  Actual invoices per run in `production_bills` (internal-only RLS: suppliers can read production_runs, so never
+  put money there). The old `batches.actual_bill_pkr` is a different, received-based comparison — left untouched.
+
 ## Shared database — careful
 The same Supabase project also hosts the owner's separate **Creative Radar** app (`radar_*` tables and
 `radar_engine_*` functions, token-gated). Don't modify or drop them. They reuse

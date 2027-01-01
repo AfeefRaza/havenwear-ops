@@ -7,6 +7,7 @@ import { DenimOrderCard } from '../components/DenimOrderCard'
 import { ReceiveBatchSheet } from '../components/ReceiveBatchSheet'
 import { SearchBox } from '../components/SearchBox'
 import { Sheet } from '../components/Sheet'
+import { SupplierBillCard } from '../components/SupplierBillCard'
 import { useToast } from '../components/Toast'
 import { Button, Card, EmptyState, ListSkeleton, SectionTitle, Stepper } from '../components/ui'
 import { useBatchItems, useCategories } from '../data/queries'
@@ -87,6 +88,7 @@ export default function ProductionRun() {
         )}
       </Card>
       <RunDenimOrder batchId={run.batch_id} batchRef={run.batch_ref} />
+      <SupplierBillCard runId={run.id} batchId={run.batch_id} batchRef={run.batch_ref} items={items.data ?? []} />
       <DtfReadySheet run={readyFor} onClose={() => setReadyFor(null)} />
 
       {openIssues.length > 0 && (

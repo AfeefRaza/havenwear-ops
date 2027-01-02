@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, Boxes, Clock, Factory, Home, Menu, PackageOpen, RefreshCw, WifiOff } from 'lucide-react'
+import { ArrowLeft, Boxes, Clock, Factory, Home, Menu, PackageOpen, ReceiptText, RefreshCw, WifiOff } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { NavLink, useNavigate } from 'react-router-dom'
 import { useRegisterSW } from 'virtual:pwa-register/react'
@@ -18,6 +18,7 @@ const TABS = [
   { to: '/batches', label: 'Batches', icon: Boxes },
   { to: '/pending', label: 'Pending', icon: Clock },
   { to: '/production', label: 'Production', icon: Factory },
+  { to: '/bills', label: 'Bills', icon: ReceiptText },
   { to: '/stock-in', label: 'Stock in', icon: PackageOpen },
   { to: '/more', label: 'More', icon: Menu },
 ]
@@ -63,13 +64,14 @@ export function AppShell({ children }: { children: ReactNode }) {
       >
         <ul className="mx-auto flex max-w-xl">
           {TABS.map((t) => (
-            <li key={t.to} className="flex-1">
+            <li key={t.to} className="min-w-0 flex-1">
               <NavLink
                 to={t.to}
                 end={t.end}
                 onClick={() => haptic('tap')}
                 className={({ isActive }) =>
-                  cn('flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px] font-medium', isActive ? 'text-text' : 'text-muted')
+                  // 10px tight labels: seven tabs fit a 360px phone ("Production" is the widest).
+                  cn('flex min-h-14 flex-col items-center justify-center gap-0.5 text-[10px] font-medium tracking-tight', isActive ? 'text-text' : 'text-muted')
                 }
               >
                 {({ isActive }) => (

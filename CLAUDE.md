@@ -95,6 +95,9 @@ workflows and business rules.
   Actual invoices per run in `production_bills` (internal-only RLS: suppliers can read production_runs, so never
   put money there). The old `batches.actual_bill_pkr` is a different, received-based comparison — left untouched.
 
+- **Bills tab** (`/bills`, 7th bottom tab; labels 10px so 7 fit a 360px phone): every run's bill via the same shared
+  calculation (`billLinesFor` + `computeExpectedBill`), filters, search, **Export all** → xlsx (summary, lines, excluded).
+
 ## Shared database — careful
 The same Supabase project also hosts the owner's separate **Creative Radar** app (`radar_*` tables and
 `radar_engine_*` functions, token-gated). Don't modify or drop them. They reuse

@@ -84,6 +84,57 @@ export function useSaveProductionBill() {
     },
     onSuccess: () => toast({ tone: 'success', message: 'Invoice amounts saved' }),
     onError: (e) => toast({ tone: 'error', message: errorMessage(e) }),
-    onSettled: (_d, _e, v) => void qc.invalidateQueries({ queryKey: ['production-bill', v.run_id] }),
+    onSettled: (_d, _e, v) => {
+      void qc.invalidateQueries({ queryKey: ['production-bill', v.run_id] })
+      void qc.invalidateQueries({ queryKey: ['production-bills'] })
+    },
+  })
+}
+
+/** Every production batch's invoices — for the Bills tab. */
+export function useAllProductionBills() {
+  const ws = useWorkspaceId()
+  return useQuery({
+    queryKey: ['production-bills', ws],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('production_bills')
+        .select('run_id, garment_invoice_pkr, denim_invoice_pkr, print_invoice_pkr')
+        .eq('workspace_id', ws)
+        .range(0, 4999)
+      if (error) throw error
+      // A plain list: the query cache is saved to the device, where a Map would not survive.
+      return parseRows(BillRow, data, 'invoice')
+    },
+  })
+}
+
+const CostLineRow = z.object({
+  production_item_id: z.string(),
+  status: z.string(),
+  qty: z.number(),
+  unit_cost_pkr: z.coerce.number(),
+})
+
+/** The batch lines that were sent to production, with their cost — for the Bills tab. */
+export function useProducedCostLines() {
+  const ws = useWorkspaceId()
+  return useQuery({
+    queryKey: ['produced-cost-lines', ws],
+    queryFn: async () => {
+      const out: z.infer<typeof CostLineRow>[] = []
+      for (let from = 0; ; from += 1000) {
+        const { data, error } = await supabase
+          .from('batch_items')
+          .select('production_item_id, status, qty, unit_cost_pkr')
+          .eq('workspace_id', ws)
+          .not('production_item_id', 'is', null)
+          .order('id')
+          .range(from, from + 999)
+        if (error) throw error
+        out.push(...parseRows(CostLineRow, data, 'batch line'))
+        if (!data || data.length < 1000) return out
+      }
+    },
   })
 }

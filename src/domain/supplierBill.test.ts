@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { compareInvoice, computeExpectedBill, isReadyMade, unitCostFromLines, type BillLine, type BillPrices } from './supplierBill'
+import { billExportSheets, billLinesFor, billStatus, compareInvoice, computeExpectedBill, isReadyMade, unitCostFromLines, type BillLine, type BillPrices } from './supplierBill'
 
 let n = 0
 const line = (title: string, variant: string | null, qty: number, unitCost: number | null = null, color: string | null = null): BillLine => ({
@@ -111,5 +111,47 @@ describe('unitCostFromLines', () => {
     expect(unitCostFromLines([{ qty: 1, unit_cost_pkr: 1000 }, { qty: 1, unit_cost_pkr: 1200 }])).toBe(1100)
     expect(unitCostFromLines([{ qty: 1, unit_cost_pkr: 1400 }, { qty: 1, unit_cost_pkr: 0 }])).toBeNull()
     expect(unitCostFromLines([])).toBeNull()
+  })
+})
+
+describe('billLinesFor / billStatus / billExportSheets', () => {
+  const items = [
+    { id: 'p1', product_title: 'Batman Oversized Hoodie', variant_title: 'Large', color: 'Black', size: 'Large', qty_required: 2 },
+    { id: 'p2', product_title: 'Sakura Bloom Baggy Denim', variant_title: 'Medium', color: null, size: null, qty_required: 1 },
+    { id: 'p3', product_title: 'Racing Baggy Trouser', variant_title: 'Large', color: null, size: 'Large', qty_required: 1 },
+  ]
+  const batchLines = [
+    { production_item_id: 'p1', status: 'pending', qty: 2, unit_cost_pkr: 1400 },
+    { production_item_id: 'p1', status: 'cancelled', qty: 5, unit_cost_pkr: 0 },
+    { production_item_id: 'p2', status: 'pending', qty: 1, unit_cost_pkr: 0 },
+    { production_item_id: null, status: 'received', qty: 9, unit_cost_pkr: 850 },
+  ]
+
+  it('takes the cost from the batch lines, ignoring cancelled ones', () => {
+    const lines = billLinesFor(items, batchLines)
+    expect(lines.find((l) => l.key === 'p1')).toMatchObject({ qty: 2, unitCost: 1400, size: 'Large' })
+    expect(lines.find((l) => l.key === 'p2')).toMatchObject({ unitCost: null, size: 'Medium' })
+  })
+
+  it('status: no invoice, match, difference', () => {
+    const bill = computeExpectedBill(billLinesFor(items, batchLines), prices)
+    expect(billStatus(bill, null).status).toBe('no_invoice')
+    expect(billStatus(bill, { garment_invoice_pkr: 2800, denim_invoice_pkr: null, print_invoice_pkr: null })).toMatchObject({ status: 'match', invoiced: 2800, diff: 0 })
+    expect(billStatus(bill, { garment_invoice_pkr: 3000, denim_invoice_pkr: 1100, print_invoice_pkr: null })).toMatchObject({ status: 'difference', invoiced: 4100, diff: 200 })
+    expect(billStatus(computeExpectedBill([], prices), null).status).toBe('nothing')
+  })
+
+  it('export: summary row per batch, every bill line, excluded ready-made listed', () => {
+    const bill = computeExpectedBill(billLinesFor(items, batchLines), prices)
+    const s = billExportSheets([{ ref: '13nov26', date: '2026-11-13', bill, invoices: { garment_invoice_pkr: 3000, denim_invoice_pkr: null, print_invoice_pkr: null } }])
+    expect(s.summary).toHaveLength(2)
+    expect(s.summary[1]!.slice(0, 5)).toEqual(['13nov26', '2026-11-13', 2800, 3000, 200])
+    expect(s.summary[1]!.at(-1)).toBe('Invoice differs')
+    expect(s.lines.slice(1).map((r) => [r[2], r[3], r[6], r[7], r[8]])).toEqual([
+      ['Garment supplier', 'Batman Oversized Hoodie', 2, 1400, 2800],
+      ['Denim supplier', 'Sakura Bloom Baggy Denim (plain base)', 1, 1100, 1100],
+      ['Printing on graphic denim', 'Sakura Bloom Baggy Denim', 1, 250, 250],
+    ])
+    expect(s.excluded.slice(1).map((r) => r[2])).toEqual(['Racing Baggy Trouser'])
   })
 })

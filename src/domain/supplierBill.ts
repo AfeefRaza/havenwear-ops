@@ -165,3 +165,108 @@ export function unitCostFromLines(lines: readonly { qty: number; unit_cost_pkr: 
   const pieces = counted.reduce((s, l) => s + l.qty, 0)
   return Math.round((counted.reduce((s, l) => s + l.qty * l.unit_cost_pkr, 0) / pieces) * 100) / 100
 }
+
+// ---------------------------------------------------------------------------------------------
+// Shared by the production batch card and the Bills tab (so both always show the same numbers)
+// ---------------------------------------------------------------------------------------------
+
+export interface BillProdItem {
+  id: string
+  product_title: string
+  variant_title: string | null
+  color: string | null
+  size: string | null
+  qty_required: number
+}
+
+export interface BillBatchLine {
+  production_item_id: string | null
+  status: string
+  qty: number
+  unit_cost_pkr: number
+}
+
+/** Production items of one batch + their batch lines (for the cost) → the bill's lines. */
+export function billLinesFor(items: readonly BillProdItem[], batchLines: readonly BillBatchLine[]): BillLine[] {
+  const byItem = new Map<string, BillBatchLine[]>()
+  for (const b of batchLines) {
+    if (!b.production_item_id || b.status === 'cancelled') continue
+    byItem.set(b.production_item_id, [...(byItem.get(b.production_item_id) ?? []), b])
+  }
+  return items.map((p) => ({
+    key: p.id,
+    title: p.product_title,
+    variant: p.variant_title,
+    color: p.color,
+    size: p.size ?? p.variant_title,
+    qty: p.qty_required,
+    unitCost: unitCostFromLines(byItem.get(p.id) ?? []),
+  }))
+}
+
+export interface Invoices {
+  garment_invoice_pkr: number | null
+  denim_invoice_pkr: number | null
+  print_invoice_pkr: number | null
+}
+
+export const BILL_PARTS = [
+  { part: 'garment', label: 'Garment supplier', field: 'garment_invoice_pkr' },
+  { part: 'denim', label: 'Denim supplier', field: 'denim_invoice_pkr' },
+  { part: 'printing', label: 'Printing on graphic denim', field: 'print_invoice_pkr' },
+] as const
+
+export type BillStatus = 'difference' | 'match' | 'no_invoice' | 'nothing'
+
+/** Overall state of a batch's bill for the Bills list. */
+export function billStatus(bill: ExpectedBill, inv: Invoices | null): { status: BillStatus; invoiced: number | null; diff: number | null } {
+  const parts = BILL_PARTS.filter(({ part }) => bill[part].rows.length > 0)
+  if (!parts.length) return { status: 'nothing', invoiced: null, diff: null }
+  const entered = parts.filter(({ field }) => inv?.[field] != null)
+  if (!entered.length) return { status: 'no_invoice', invoiced: null, diff: null }
+  const invoiced = entered.reduce((s, { field }) => s + (inv![field] as number), 0)
+  const expected = entered.reduce((s, { part }) => s + bill[part].subtotal, 0)
+  const anyDiff = entered.some(({ part, field }) => compareInvoice(bill[part].subtotal, inv![field] as number).status !== 'match')
+  return { status: anyDiff ? 'difference' : 'match', invoiced, diff: Math.round((invoiced - expected) * 100) / 100 }
+}
+
+export interface BillExportBatch {
+  ref: string
+  date: string
+  bill: ExpectedBill
+  invoices: Invoices | null
+}
+
+type Cell = string | number | null
+
+/** Sheets for the bulk export: one summary row per batch, every bill line, and the ready-made products left out. */
+export function billExportSheets(batches: readonly BillExportBatch[]): { summary: Cell[][]; lines: Cell[][]; excluded: Cell[][] } {
+  const summary: Cell[][] = [[
+    'Batch', 'Batch date',
+    'Garment expected (PKR)', 'Garment invoice (PKR)', 'Garment difference (PKR)',
+    'Denim expected (PKR)', 'Denim invoice (PKR)', 'Denim difference (PKR)',
+    'Printing expected (PKR)', 'Printing invoice (PKR)', 'Printing difference (PKR)',
+    'Combined expected (PKR)', 'Total invoiced (PKR)', 'Missing prices', 'Status',
+  ]]
+  const lines: Cell[][] = [['Batch', 'Batch date', 'Bill', 'Product', 'Colour', 'Size', 'Billable qty', 'Cost per piece (PKR)', 'Total (PKR)', 'Note']]
+  const excluded: Cell[][] = [['Batch', 'Batch date', 'Product', 'Colour', 'Size', 'Qty', 'Reason']]
+  const STATUS: Record<BillStatus, string> = { difference: 'Invoice differs', match: 'Invoice matches', no_invoice: 'No invoice yet', nothing: 'Nothing to bill' }
+
+  for (const b of batches) {
+    const cells: Cell[] = [b.ref, b.date]
+    for (const { part, field } of BILL_PARTS) {
+      const s = b.bill[part]
+      const actual = b.invoices?.[field] ?? null
+      const has = s.rows.length > 0
+      cells.push(has ? s.subtotal : null, actual, has && actual != null ? compareInvoice(s.subtotal, actual).diff : null)
+    }
+    const st = billStatus(b.bill, b.invoices)
+    cells.push(b.bill.combined, st.invoiced, b.bill.missing, STATUS[st.status])
+    summary.push(cells)
+    for (const { part, label } of BILL_PARTS) {
+      for (const r of b.bill[part].rows) lines.push([b.ref, b.date, label, r.product, r.color, r.size, r.qty, r.unit, r.total, r.note ?? (r.unit == null ? 'Price missing' : null)])
+    }
+    for (const e of b.bill.excluded) excluded.push([b.ref, b.date, e.product, e.color, e.size, e.qty, 'Ready-made, not on the supplier bill'])
+  }
+  return { summary, lines, excluded }
+}

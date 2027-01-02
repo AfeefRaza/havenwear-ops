@@ -24,6 +24,7 @@ const AccountScreen = lazy(() => import('./screens/Account'))
 const SettingsScreen = lazy(() => import('./screens/Settings'))
 const ProductionScreen = lazy(() => import('./screens/Production'))
 const ProductionRunScreen = lazy(() => import('./screens/ProductionRun'))
+const BillsScreen = lazy(() => import('./screens/Bills'))
 const ShopifyProductsScreen = lazy(() => import('./screens/ShopifyProducts'))
 const StockIn = lazy(() => import('./screens/StockIn'))
 const SupplierPortal = lazy(() => import('./portal/SupplierPortal'))
@@ -87,6 +88,7 @@ function Gate() {
               <Route path="/returns" element={<Returns />} />
               <Route path="/deliveries" element={<Deliveries />} />
               <Route path="/production" element={<ProductionScreen />} />
+              <Route path="/bills" element={<BillsScreen />} />
               <Route path="/production/:id" element={<ProductionRunScreen />} />
               <Route path="/more/shopify" element={<ShopifyProductsScreen />} />
               <Route path="/more" element={<More />} />

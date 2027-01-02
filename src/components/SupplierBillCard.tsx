@@ -5,7 +5,7 @@ import type { ProdItemT } from '../data/production'
 import { useBatchItems } from '../data/queries'
 import { useProductionBill, useSaveProductionBill, useSupplierPrices } from '../data/supplierBill'
 import { formatPKR } from '../domain/format'
-import { compareInvoice, computeExpectedBill, unitCostFromLines, type BillLine, type BillSection, type ExpectedBill } from '../domain/supplierBill'
+import { billLinesFor, compareInvoice, computeExpectedBill, type BillSection, type ExpectedBill } from '../domain/supplierBill'
 import { cn, useOnline } from '../lib/hooks'
 import { Sheet } from './Sheet'
 import { Button, Card, Pill, TextField } from './ui'
@@ -28,24 +28,10 @@ export function SupplierBillCard({ runId, batchId, batchRef, items }: { runId: s
   const invoice = useProductionBill(runId)
   const [open, setOpen] = useState(false)
 
-  const bill = useMemo<ExpectedBill | null>(() => {
-    if (!batchItems.data || !prices.data) return null
-    const byItem = new Map<string, { qty: number; unit_cost_pkr: number }[]>()
-    for (const b of batchItems.data) {
-      if (!b.production_item_id || b.status === 'cancelled') continue
-      byItem.set(b.production_item_id, [...(byItem.get(b.production_item_id) ?? []), b])
-    }
-    const lines: BillLine[] = items.map((p) => ({
-      key: p.id,
-      title: p.product_title,
-      variant: p.variant_title,
-      color: p.color,
-      size: p.size ?? p.variant_title,
-      qty: p.qty_required,
-      unitCost: unitCostFromLines(byItem.get(p.id) ?? []),
-    }))
-    return computeExpectedBill(lines, prices.data)
-  }, [batchItems.data, prices.data, items])
+  const bill = useMemo<ExpectedBill | null>(
+    () => (batchItems.data && prices.data ? computeExpectedBill(billLinesFor(items, batchItems.data), prices.data) : null),
+    [batchItems.data, prices.data, items],
+  )
 
   if (!bill) return null
   const inv = invoice.data

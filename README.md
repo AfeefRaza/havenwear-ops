@@ -219,6 +219,8 @@ On each production batch (Production → a batch) the **Expected supplier bill**
 
 Left out: lines fulfilled from return stock (they never go to production) and the ready-made products *Baggy Piping Trouser, Black Baggy Piping Trouser, Racing Baggy Trouser* and *BMW Racing (Baggy) Trouser* (listed separately as "not on the bill"). A missing price is shown in red and the total gets a "+", so an incomplete bill is never mistaken for a complete one.
 
+The **Bills** tab (bottom bar) lists every production batch's bill: expected per supplier, invoices entered, and whether they match, with filters (Differences, No invoice, Missing prices) and search. **Export all** saves every bill as one Excel file with three sheets: *Bills summary* (one row per batch: expected, invoice and difference for each supplier, combined, missing prices, status), *Bill lines* (every product on every bill) and *Not billed (ready-made)*.
+
 Enter each **actual invoice** in the same sheet: a match shows green, otherwise the difference is shown in red with the amount and percentage. Denim and printing prices are set in **More → Settings → Supplier bill prices** (owner only); garment costs stay in Categories & Rules. Only Havenwear sees prices and invoices (proof: `supabase/tests/supplier_bill_proof.sql`, 41 checks). Rollback: `supabase/rollback/rollback_expected_supplier_bill.sql`.
 
 ## Import the old Excel workbook
